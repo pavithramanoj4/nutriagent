@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NutriAgent — AI Nutrition Assistant</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f7f8fa;--surface:#ffffff;--border:#e5e7eb;
+    --text:#1f2328;--muted:#57606a;--accent:#3b82d4;
+    --accent2:#7c5cd8;--green:#16a34a;--orange:#ea580c;
+    --red:#dc2626;--sidebar:240px;--header:58px;
+  }
+  body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;font-size:14px;
+    line-height:1.6;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden}
+
+  #sidebar{width:var(--sidebar);background:var(--surface);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+  .logo{padding:16px 18px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+  .logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;flex-shrink:0}
+  .logo-text{font-weight:700;font-size:15px;color:var(--text)}
+  .logo-sub{font-size:10px;color:var(--muted);font-weight:400}
+  nav{padding:10px 0;flex:1;overflow-y:auto}
+  .nav-section{padding:6px 16px 4px;font-size:10px;font-weight:600;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.6px;margin-top:6px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 16px;cursor:pointer;
+    color:var(--muted);font-size:13px;transition:background .15s,color .15s;
+    border-left:3px solid transparent}
+  .nav-item:hover{background:var(--bg);color:var(--text)}
+  .nav-item.active{background:#eff6ff;color:var(--accent);border-left-color:var(--accent);font-weight:600}
+  .nav-item .ni{font-size:16px;width:20px;text-align:center}
+  .badge{margin-left:auto;background:var(--accent);color:#fff;font-size:10px;
+    padding:1px 6px;border-radius:10px;font-weight:600}
+  .notif{width:7px;height:7px;border-radius:50%;background:var(--orange);margin-left:auto}
+
+  #main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  header{height:var(--header);background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+  .header-title{font-weight:700;font-size:15px;flex:1}
+  .header-sub{font-size:12px;color:var(--muted)}
+  .agent-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+    border-radius:20px;font-size:11px;font-weight:600;background:#eff6ff;color:var(--accent);border:1px solid #bfdbfe}
+  .agent-badge.green{background:#f0fdf4;color:var(--green);border-color:#bbf7d0}
+  .agent-badge.purple{background:#faf5ff;color:var(--accent2);border-color:#e9d5ff}
+  .agent-badge.orange{background:#fff7ed;color:var(--orange);border-color:#fed7aa}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+  #content{flex:1;overflow:hidden;display:flex;flex-direction:column}
+  .panel{display:none;flex:1;overflow:hidden;flex-direction:column}
+  .panel.active{display:flex}
+
+  #chat-messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+  .msg{display:flex;gap:10px;max-width:80%}
+  .msg.user{align-self:flex-end;flex-direction:row-reverse}
+  .avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:14px;flex-shrink:0;font-weight:700}
+  .avatar.bot{background:#eff6ff;color:var(--accent)}
+  .avatar.user{background:var(--accent);color:#fff}
+  .bubble{padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.6;max-width:100%}
+  .msg.bot .bubble{background:var(--surface);border:1px solid var(--border);border-top-left-radius:3px}
+  .msg.user .bubble{background:var(--accent);color:#fff;border-top-right-radius:3px}
+  .agent-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+    margin-bottom:3px;color:var(--muted)}
+  .msg-time{font-size:10px;color:var(--muted);margin-top:3px}
+
+  .typing{display:flex;gap:4px;align-items:center;padding:10px 14px}
+  .typing span{width:7px;height:7px;border-radius:50%;background:var(--muted);
+    animation:bounce .9s infinite;display:block}
+  .typing span:nth-child(2){animation-delay:.15s}
+  .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+
+  .quick-prompts{padding:0 20px 10px;display:flex;flex-wrap:wrap;gap:8px}
+  .qp{padding:6px 12px;border:1px solid var(--border);border-radius:20px;
+    font-size:12px;color:var(--muted);cursor:pointer;background:var(--surface);transition:border-color .15s,color .15s}
+  .qp:hover{border-color:var(--accent);color:var(--accent)}
+
+  .chat-input-wrap{padding:14px 20px;background:var(--surface);border-top:1px solid var(--border);
+    display:flex;gap:10px;align-items:flex-end}
+  .agent-select{padding:6px 10px;border:1px solid var(--border);border-radius:8px;
+    font-size:12px;color:var(--text);background:var(--bg);cursor:pointer;min-width:160px}
+  #chat-input{flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:10px;
+    font-size:13px;font-family:inherit;resize:none;min-height:42px;max-height:120px;
+    background:var(--surface);color:var(--text);outline:none;transition:border-color .15s}
+  #chat-input:focus{border-color:var(--accent)}
+  .send-btn{width:40px;height:40px;background:var(--accent);border:none;border-radius:10px;
+    color:#fff;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;transition:background .15s}
+  .send-btn:hover{background:#2563eb}
+
+  .dash-scroll{flex:1;overflow-y:auto;padding:20px}
+  .dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center}
+  .stat-val{font-size:26px;font-weight:700;line-height:1.2}
+  .stat-label{font-size:11px;color:var(--muted);margin-top:2px}
+  .stat-sub{font-size:11px;margin-top:4px}
+  .stat-sub.good{color:var(--green)}
+  .stat-sub.warn{color:var(--orange)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+  .card-title{font-weight:700;font-size:13px;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+  .card-title span{font-size:16px}
+
+  .bar-chart{display:flex;align-items:flex-end;gap:8px;height:120px}
+  .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+  .bar-bg{flex:1;width:100%;background:var(--bg);border-radius:4px;position:relative;overflow:hidden;display:flex;align-items:flex-end}
+  .bar-fill{width:100%;border-radius:4px}
+  .bar-label{font-size:10px;color:var(--muted);white-space:nowrap}
+  .bar-val{font-size:10px;font-weight:600}
+
+  .macro-row{display:flex;gap:16px;align-items:center}
+  .macro-legend{flex:1;display:flex;flex-direction:column;gap:8px}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:12px}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+  .nutrient-table{width:100%;border-collapse:collapse;font-size:12px}
+  .nutrient-table th{text-align:left;padding:6px 8px;border-bottom:2px solid var(--border);
+    color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .nutrient-table td{padding:7px 8px;border-bottom:1px solid var(--bg)}
+  .nutrient-table tr:last-child td{border-bottom:none}
+  .progress-mini{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;min-width:80px}
+  .progress-mini-fill{height:100%;border-radius:3px;background:var(--accent)}
+  .progress-mini-fill.good{background:var(--green)}
+  .progress-mini-fill.warn{background:var(--orange)}
+  .progress-mini-fill.danger{background:var(--red)}
+  .status-pill{padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+  .status-pill.good{background:#f0fdf4;color:var(--green)}
+  .status-pill.warn{background:#fff7ed;color:var(--orange)}
+  .status-pill.low{background:#fef2f2;color:var(--red)}
+
+  .week-chart{display:flex;align-items:flex-end;gap:6px;height:100px}
+  .week-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%}
+  .week-bar-bg{flex:1;width:100%;background:var(--bg);border-radius:4px;overflow:hidden;display:flex;align-items:flex-end}
+  .week-bar-fill{width:100%;border-radius:4px}
+  .week-label{font-size:10px;color:var(--muted)}
+
+  .meal-scroll{flex:1;overflow-y:auto;padding:20px}
+  .meal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+  .meal-type-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .meal-type-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .meal-icon{font-size:20px}
+  .meal-type-name{font-weight:700;font-size:13px}
+  .meal-type-cal{font-size:11px;color:var(--muted);margin-left:auto}
+  .meal-item{display:flex;align-items:center;justify-content:space-between;padding:5px 0;
+    border-bottom:1px solid var(--bg);font-size:12px}
+  .meal-item:last-child{border-bottom:none}
+  .add-meal-btn{width:100%;padding:8px;border:1px dashed var(--border);border-radius:8px;
+    background:none;cursor:pointer;font-size:12px;color:var(--muted);margin-top:8px;transition:border-color .15s,color .15s}
+  .add-meal-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  .log-input-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+  .log-tabs{display:flex;gap:8px;margin-bottom:14px}
+  .log-tab{padding:6px 14px;border:1px solid var(--border);border-radius:20px;font-size:12px;
+    cursor:pointer;color:var(--muted);background:var(--bg);transition:all .15s}
+  .log-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .log-input-row{display:flex;gap:8px}
+  .log-food-input{flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:8px;
+    font-size:13px;font-family:inherit;background:var(--bg);color:var(--text);outline:none}
+  .log-food-input:focus{border-color:var(--accent);background:var(--surface)}
+  .log-btn{padding:9px 18px;background:var(--accent);color:#fff;border:none;border-radius:8px;
+    font-size:13px;cursor:pointer;font-weight:600;transition:background .15s}
+  .log-btn:hover{background:#2563eb}
+
+  .plans-scroll{flex:1;overflow-y:auto;padding:20px}
+  .plan-filter{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .plan-tag{padding:5px 12px;border:1px solid var(--border);border-radius:20px;font-size:12px;
+    cursor:pointer;color:var(--muted);background:var(--surface);transition:all .15s}
+  .plan-tag.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .plan-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .2s}
+  .plan-card:hover{border-color:var(--accent)}
+  .plan-card-header{padding:14px 16px;border-bottom:1px solid var(--border)}
+  .plan-card-icon{font-size:24px;margin-bottom:6px}
+  .plan-card-name{font-weight:700;font-size:13px}
+  .plan-card-desc{font-size:11px;color:var(--muted);margin-top:3px}
+  .plan-card-body{padding:12px 16px}
+  .plan-macros{display:flex;gap:10px;margin-bottom:10px}
+  .macro-chip{flex:1;background:var(--bg);border-radius:6px;padding:6px 8px;text-align:center}
+  .macro-chip-val{font-weight:700;font-size:13px}
+  .macro-chip-label{font-size:10px;color:var(--muted)}
+  .plan-tags{display:flex;flex-wrap:wrap;gap:4px}
+  .ptag{font-size:10px;padding:2px 7px;border-radius:10px;background:#eff6ff;color:var(--accent)}
+  .plan-btn{width:100%;margin-top:10px;padding:8px;background:var(--accent);color:#fff;border:none;
+    border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s}
+  .plan-btn:hover{background:#2563eb}
+
+  .health-scroll{flex:1;overflow-y:auto;padding:20px}
+  .health-profile-card{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .profile-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600}
+  .profile-val{font-size:14px;font-weight:700}
+  .advisory-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .advisory-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .advisory-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .advisory-icon{font-size:20px}
+  .advisory-title{font-weight:700;font-size:13px}
+  .advisory-severity{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;margin-left:auto}
+  .advisory-severity.info{background:#eff6ff;color:var(--accent)}
+  .advisory-severity.warn{background:#fff7ed;color:var(--orange)}
+  .advisory-severity.good{background:#f0fdf4;color:var(--green)}
+  .advisory-body{font-size:12px;color:var(--muted);line-height:1.6}
+  .advisory-list{margin-top:8px;padding-left:14px}
+  .advisory-list li{margin-bottom:3px;color:var(--text);font-size:12px}
+
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+  .row{display:flex;gap:14px}
+  .col{flex:1;min-width:0}
+  .mt-8{margin-top:8px}
+  .section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .section-title{font-weight:700;font-size:15px}
+  .section-sub{font-size:12px;color:var(--muted)}
+  .btn-sm{padding:5px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);
+    font-size:12px;cursor:pointer;color:var(--text);transition:border-color .15s}
+  .btn-sm:hover{border-color:var(--accent);color:var(--accent)}
+
+  .welcome-card{background:linear-gradient(135deg,#eff6ff 0%,#faf5ff 100%);
+    border:1px solid #bfdbfe;border-radius:14px;padding:22px;margin-bottom:14px}
+  .welcome-title{font-size:18px;font-weight:800;color:var(--text);margin-bottom:6px}
+  .welcome-sub{font-size:13px;color:var(--muted);max-width:480px}
+  .agent-chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+
+  .chat-food-card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:6px;font-size:12px}
+  .chat-food-card .food-name{font-weight:700;margin-bottom:6px}
+  .chat-macro-row{display:flex;gap:8px;margin-top:4px}
+  .chat-macro{background:var(--surface);border-radius:5px;padding:4px 8px;text-align:center;flex:1;border:1px solid var(--border)}
+  .chat-macro-val{font-weight:700;font-size:13px}
+  .chat-macro-label{font-size:9px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🥗</div>
+    <div>
+      <div class="logo-text">NutriAgent</div>
+      <div class="logo-sub">AI Nutrition Platform</div>
+    </div>
+  </div>
+  <nav>
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" data-panel="chat">
+      <span class="ni">💬</span>AI Assistant<span class="badge">4</span>
+    </div>
+    <div class="nav-item" data-panel="dashboard">
+      <span class="ni">📊</span>Dashboard
+    </div>
+    <div class="nav-section">Nutrition</div>
+    <div class="nav-item" data-panel="meallog">
+      <span class="ni">🍽️</span>Meal Log<span class="notif"></span>
+    </div>
+    <div class="nav-item" data-panel="dietplans">
+      <span class="ni">📋</span>Diet Plans
+    </div>
+    <div class="nav-section">Health</div>
+    <div class="nav-item" data-panel="advisory">
+      <span class="ni">🏥</span>Health Advisory
+    </div>
+    <div class="nav-item" data-panel="chat" onclick="setAgent('knowledge')">
+      <span class="ni">🔬</span>Food Database
+    </div>
+  </nav>
+  <div style="padding:14px 16px;border-top:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <div style="width:32px;height:32px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;font-size:16px">👤</div>
+      <div>
+        <div style="font-size:12px;font-weight:600">Alex Johnson</div>
+        <div style="font-size:10px;color:var(--muted)">Weight Loss Goal</div>
+      </div>
+    </div>
+    <div style="background:var(--bg);border-radius:8px;padding:8px 10px;font-size:11px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="color:var(--muted)">Daily Goal</span><span style="font-weight:600">1,850 kcal</span>
+      </div>
+      <div style="height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden">
+        <div style="width:68%;height:100%;background:var(--accent);border-radius:3px"></div>
+      </div>
+      <div style="margin-top:3px;color:var(--muted)">1,258 / 1,850 kcal consumed</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <header>
+    <div>
+      <div class="header-title" id="header-title">AI Nutrition Assistant</div>
+      <div class="header-sub" id="header-sub">Powered by 4 specialized agents</div>
+    </div>
+    <div id="agent-badges" style="display:flex;gap:6px;flex-wrap:wrap">
+      <span class="agent-badge"><span class="dot"></span>Knowledge</span>
+      <span class="agent-badge green"><span class="dot"></span>Diet Rec.</span>
+      <span class="agent-badge purple"><span class="dot"></span>Health</span>
+      <span class="agent-badge orange"><span class="dot"></span>Food Log</span>
+    </div>
+  </header>
+
+  <div id="content">
+
+    <!-- CHAT PANEL -->
+    <div class="panel active" id="panel-chat">
+      <div id="chat-messages">
+        <div class="welcome-card">
+          <div class="welcome-title">👋 Welcome to NutriAgent</div>
+          <div class="welcome-sub">Your AI-powered nutrition companion. Ask me about meal plans, food nutrition, health advice, or log your meals. I route your questions to the best specialized agent automatically.</div>
+          <div class="agent-chips">
+            <span class="agent-badge"><span class="dot"></span>Nutrition Knowledge Agent</span>
+            <span class="agent-badge green"><span class="dot"></span>Diet Recommendation Agent</span>
+            <span class="agent-badge purple"><span class="dot"></span>Health Advisory Agent</span>
+            <span class="agent-badge orange"><span class="dot"></span>Food Log &amp; Feedback Agent</span>
+          </div>
+        </div>
+        <div class="msg bot">
+          <div class="avatar bot">🥗</div>
+          <div>
+            <div class="agent-label">Diet Recommendation Agent</div>
+            <div class="bubble">Hello Alex! Based on your weight loss goal and today's activity, I recommend keeping your calories around <strong>1,850 kcal</strong>. You've consumed <strong>1,258 kcal</strong> so far — you have <strong>592 kcal remaining</strong>.<br><br>Try a <strong>grilled chicken salad with quinoa</strong> for dinner — it's nutrient-dense and fits perfectly in your budget. Want a full dinner plan?</div>
+            <div class="msg-time">9:41 AM</div>
+          </div>
+        </div>
+        <div class="msg bot">
+          <div class="avatar bot">🔬</div>
+          <div>
+            <div class="agent-label">Nutrition Knowledge Agent</div>
+            <div class="bubble">Your vitamin D levels appear low based on your recent food log. Top sources to boost intake today:<br><br>
+              🐟 <strong>Salmon</strong> — 570 IU per 3oz serving<br>
+              🥚 <strong>Eggs</strong> — 44 IU per large egg<br>
+              🥛 <strong>Fortified milk</strong> — 115 IU per cup<br><br>
+              Would you like me to build a vitamin D-rich meal plan?</div>
+            <div class="msg-time">9:41 AM</div>
+          </div>
+        </div>
+      </div>
+      <div class="quick-prompts">
+        <div class="qp" onclick="sendQuick('What should I eat for breakfast to lose weight?')">🌅 Breakfast for weight loss</div>
+        <div class="qp" onclick="sendQuick('Nutritional values of avocado')">🥑 Avocado nutrition facts</div>
+        <div class="qp" onclick="sendQuick('Create a 7-day diabetes-friendly meal plan')">💊 Diabetes meal plan</div>
+        <div class="qp" onclick="sendQuick('I just ate grilled salmon with rice — analyze it')">🐟 Log my meal</div>
+        <div class="qp" onclick="sendQuick('Heart-healthy diet recommendations for me')">❤️ Heart-healthy diet</div>
+        <div class="qp" onclick="sendQuick('What vitamins am I missing today?')">💊 Check my vitamins</div>
+      </div>
+      <div class="chat-input-wrap">
+        <select class="agent-select" id="agent-select">
+          <option value="auto">🤖 Auto-Route Agent</option>
+          <option value="knowledge">🔬 Nutrition Knowledge</option>
+          <option value="diet">🥗 Diet Recommendation</option>
+          <option value="health">🏥 Health Advisory</option>
+          <option value="log">📝 Food Log &amp; Feedback</option>
+        </select>
+        <textarea id="chat-input" placeholder="Ask about nutrition, meals, health goals…" rows="1"></textarea>
+        <button class="send-btn" onclick="sendMessage()">➤</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD PANEL -->
+    <div class="panel" id="panel-dashboard">
+      <div class="dash-scroll">
+        <div class="section-header">
+          <div><div class="section-title">Nutrition Dashboard</div><div class="section-sub">Today, Monday June 9, 2025</div></div>
+          <button class="btn-sm">Export Report</button>
+        </div>
+        <div class="dash-grid">
+          <div class="stat-card"><div class="stat-val" style="color:var(--accent)">1,258</div><div class="stat-label">Calories Consumed</div><div class="stat-sub warn">68% of 1,850 goal</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:var(--green)">87g</div><div class="stat-label">Protein</div><div class="stat-sub good">✓ On track</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:var(--accent2)">142g</div><div class="stat-label">Carbohydrates</div><div class="stat-sub warn">↑ 12g over target</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:var(--orange)">38g</div><div class="stat-label">Total Fat</div><div class="stat-sub good">✓ Within range</div></div>
+        </div>
+        <div class="row">
+          <div class="col">
+            <div class="card">
+              <div class="card-title"><span>📅</span>Weekly Calorie Intake</div>
+              <div class="week-chart">
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:88%;background:#3b82d4"></div></div><div class="week-label">Mon</div></div>
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:72%;background:#3b82d4"></div></div><div class="week-label">Tue</div></div>
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:95%;background:#ea580c"></div></div><div class="week-label">Wed</div></div>
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:60%;background:#16a34a"></div></div><div class="week-label">Thu</div></div>
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:80%;background:#3b82d4"></div></div><div class="week-label">Fri</div></div>
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:55%;background:#16a34a"></div></div><div class="week-label">Sat</div></div>
+                <div class="week-bar-wrap"><div class="week-bar-bg"><div class="week-bar-fill" style="height:68%;background:#3b82d4;opacity:.5"></div></div><div class="week-label">Sun</div></div>
+              </div>
+              <div class="mt-8" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)">
+                <span>Avg: 1,742 kcal/day</span><span style="color:var(--green)">3/7 days at goal</span>
+              </div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <div class="card-title"><span>🥧</span>Macronutrient Breakdown</div>
+              <div class="macro-row">
+                <svg width="110" height="110" viewBox="0 0 110 110">
+                  <circle cx="55" cy="55" r="42" fill="none" stroke="#f7f8fa" stroke-width="14"/>
+                  <circle cx="55" cy="55" r="42" fill="none" stroke="#7c5cd8" stroke-width="14"
+                    stroke-dasharray="118.7 263.9" stroke-dashoffset="0" transform="rotate(-90 55 55)"/>
+                  <circle cx="55" cy="55" r="42" fill="none" stroke="#3b82d4" stroke-width="14"
+                    stroke-dasharray="73.9 263.9" stroke-dashoffset="-118.7" transform="rotate(-90 55 55)"/>
+                  <circle cx="55" cy="55" r="42" fill="none" stroke="#ea580c" stroke-width="14"
+                    stroke-dasharray="71.3 263.9" stroke-dashoffset="-192.6" transform="rotate(-90 55 55)"/>
+                  <text x="55" y="51" text-anchor="middle" font-size="13" font-weight="700" fill="#1f2328">1,258</text>
+                  <text x="55" y="64" text-anchor="middle" font-size="9" fill="#57606a">kcal</text>
+                </svg>
+                <div class="macro-legend">
+                  <div class="legend-item"><div class="legend-dot" style="background:#7c5cd8"></div><span style="flex:1">Carbs</span><span style="font-weight:700">142g</span><span style="color:var(--muted);margin-left:4px">45%</span></div>
+                  <div class="legend-item"><div class="legend-dot" style="background:#3b82d4"></div><span style="flex:1">Protein</span><span style="font-weight:700">87g</span><span style="color:var(--muted);margin-left:4px">28%</span></div>
+                  <div class="legend-item"><div class="legend-dot" style="background:#ea580c"></div><span style="flex:1">Fat</span><span style="font-weight:700">38g</span><span style="color:var(--muted);margin-left:4px">27%</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>🧬</span>Micronutrient Tracker</div>
+          <table class="nutrient-table">
+            <thead><tr><th>Nutrient</th><th>Consumed</th><th>Daily Goal</th><th>Progress</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Vitamin C</strong></td><td>72 mg</td><td>90 mg</td><td><div class="progress-mini"><div class="progress-mini-fill good" style="width:80%"></div></div></td><td><span class="status-pill good">Good</span></td></tr>
+              <tr><td><strong>Vitamin D</strong></td><td>180 IU</td><td>600 IU</td><td><div class="progress-mini"><div class="progress-mini-fill danger" style="width:30%"></div></div></td><td><span class="status-pill low">Low</span></td></tr>
+              <tr><td><strong>Calcium</strong></td><td>820 mg</td><td>1000 mg</td><td><div class="progress-mini"><div class="progress-mini-fill warn" style="width:82%"></div></div></td><td><span class="status-pill warn">Fair</span></td></tr>
+              <tr><td><strong>Iron</strong></td><td>14 mg</td><td>18 mg</td><td><div class="progress-mini"><div class="progress-mini-fill warn" style="width:77%"></div></div></td><td><span class="status-pill warn">Fair</span></td></tr>
+              <tr><td><strong>Fiber</strong></td><td>22 g</td><td>25 g</td><td><div class="progress-mini"><div class="progress-mini-fill good" style="width:88%"></div></div></td><td><span class="status-pill good">Good</span></td></tr>
+              <tr><td><strong>Potassium</strong></td><td>3,100 mg</td><td>3,500 mg</td><td><div class="progress-mini"><div class="progress-mini-fill good" style="width:88%"></div></div></td><td><span class="status-pill good">Good</span></td></tr>
+              <tr><td><strong>Sodium</strong></td><td>1,840 mg</td><td>2,300 mg</td><td><div class="progress-mini"><div class="progress-mini-fill good" style="width:80%"></div></div></td><td><span class="status-pill good">Good</span></td></tr>
+              <tr><td><strong>Magnesium</strong></td><td>180 mg</td><td>400 mg</td><td><div class="progress-mini"><div class="progress-mini-fill danger" style="width:45%"></div></div></td><td><span class="status-pill low">Low</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>💪</span>Daily Protein vs. Goal</div>
+          <div class="bar-chart">
+            <div class="bar-wrap"><div class="bar-val">72g</div><div class="bar-bg"><div class="bar-fill" style="height:72%;background:#3b82d4"></div></div><div class="bar-label">Mon</div></div>
+            <div class="bar-wrap"><div class="bar-val">88g</div><div class="bar-bg"><div class="bar-fill" style="height:88%;background:#16a34a"></div></div><div class="bar-label">Tue</div></div>
+            <div class="bar-wrap"><div class="bar-val">65g</div><div class="bar-bg"><div class="bar-fill" style="height:65%;background:#ea580c"></div></div><div class="bar-label">Wed</div></div>
+            <div class="bar-wrap"><div class="bar-val">95g</div><div class="bar-bg"><div class="bar-fill" style="height:95%;background:#16a34a"></div></div><div class="bar-label">Thu</div></div>
+            <div class="bar-wrap"><div class="bar-val">87g</div><div class="bar-bg"><div class="bar-fill" style="height:87%;background:#16a34a"></div></div><div class="bar-label">Fri</div></div>
+            <div class="bar-wrap"><div class="bar-val">78g</div><div class="bar-bg"><div class="bar-fill" style="height:78%;background:#3b82d4"></div></div><div class="bar-label">Sat</div></div>
+            <div class="bar-wrap"><div class="bar-val">87g</div><div class="bar-bg"><div class="bar-fill" style="height:87%;background:#3b82d4;opacity:.5"></div></div><div class="bar-label">Today</div></div>
+          </div>
+          <div class="mt-8" style="font-size:11px;color:var(--muted)">Goal: <strong>100g/day</strong> · Avg this week: <strong>81.7g</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MEAL LOG PANEL -->
+    <div class="panel" id="panel-meallog">
+      <div class="meal-scroll">
+        <div class="section-header">
+          <div><div class="section-title">Meal Log</div><div class="section-sub">Monday, June 9, 2025</div></div>
+          <button class="btn-sm">View History</button>
+        </div>
+        <div class="log-input-card">
+          <div style="font-weight:700;font-size:13px;margin-bottom:10px">Log a Meal or Food Item</div>
+          <div class="log-tabs">
+            <div class="log-tab active">📝 Text</div>
+            <div class="log-tab">📷 Photo</div>
+            <div class="log-tab">🎤 Voice</div>
+            <div class="log-tab">🔍 Search</div>
+          </div>
+          <div class="log-input-row">
+            <input class="log-food-input" id="log-food-input" placeholder="e.g. 2 eggs with toast and orange juice…"/>
+            <button class="log-btn" onclick="logMeal()">Analyze &amp; Log</button>
+          </div>
+        </div>
+        <div class="meal-grid">
+          <div class="meal-type-card">
+            <div class="meal-type-header"><span class="meal-icon">🌅</span><span class="meal-type-name">Breakfast</span><span class="meal-type-cal">420 kcal</span></div>
+            <div class="meal-item"><span>Oatmeal with berries</span><span style="color:var(--muted);font-size:11px">280 kcal</span></div>
+            <div class="meal-item"><span>Greek yogurt (1 cup)</span><span style="color:var(--muted);font-size:11px">100 kcal</span></div>
+            <div class="meal-item"><span>Black coffee</span><span style="color:var(--muted);font-size:11px">5 kcal</span></div>
+            <button class="add-meal-btn">+ Add item</button>
+          </div>
+          <div class="meal-type-card">
+            <div class="meal-type-header"><span class="meal-icon">☀️</span><span class="meal-type-name">Lunch</span><span class="meal-type-cal">538 kcal</span></div>
+            <div class="meal-item"><span>Grilled chicken breast</span><span style="color:var(--muted);font-size:11px">165 kcal</span></div>
+            <div class="meal-item"><span>Brown rice (1 cup)</span><span style="color:var(--muted);font-size:11px">218 kcal</span></div>
+            <div class="meal-item"><span>Steamed broccoli</span><span style="color:var(--muted);font-size:11px">55 kcal</span></div>
+            <div class="meal-item"><span>Olive oil dressing</span><span style="color:var(--muted);font-size:11px">100 kcal</span></div>
+            <button class="add-meal-btn">+ Add item</button>
+          </div>
+          <div class="meal-type-card">
+            <div class="meal-type-header"><span class="meal-icon">🍎</span><span class="meal-type-name">Snacks</span><span class="meal-type-cal">300 kcal</span></div>
+            <div class="meal-item"><span>Apple</span><span style="color:var(--muted);font-size:11px">95 kcal</span></div>
+            <div class="meal-item"><span>Almonds (1 oz)</span><span style="color:var(--muted);font-size:11px">164 kcal</span></div>
+            <div class="meal-item"><span>Green tea</span><span style="color:var(--muted);font-size:11px">0 kcal</span></div>
+            <button class="add-meal-btn">+ Add item</button>
+          </div>
+          <div class="meal-type-card">
+            <div class="meal-type-header"><span class="meal-icon">🌙</span><span class="meal-type-name">Dinner</span><span class="meal-type-cal" style="color:var(--muted)">Not logged</span></div>
+            <div style="text-align:center;padding:20px 0;color:var(--muted);font-size:12px">No dinner logged yet.<br>You have 592 kcal remaining.</div>
+            <button class="add-meal-btn">+ Log dinner</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>🤖</span>AI Meal Analysis &amp; Feedback</div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;font-size:12px;margin-bottom:10px"><strong style="color:var(--green)">✓ Great protein intake today!</strong> Your lunch was well-balanced. Grilled chicken provided complete amino acids paired with complex carbs from brown rice.</div>
+          <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:12px;font-size:12px;margin-bottom:10px"><strong style="color:var(--orange)">⚠ Vitamin D is low.</strong> None of today's meals contain significant vitamin D. Consider adding fatty fish or fortified dairy at dinner.</div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;font-size:12px"><strong style="color:var(--accent)">💡 Dinner suggestion:</strong> A salmon fillet (3oz) with sautéed spinach and a small sweet potato would bring you to your calorie goal and address your vitamin D and magnesium gaps.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIET PLANS PANEL -->
+    <div class="panel" id="panel-dietplans">
+      <div class="plans-scroll">
+        <div class="section-header">
+          <div><div class="section-title">Diet Plans</div><div class="section-sub">Personalized recommendations by AI</div></div>
+          <button class="btn-sm">Create Custom Plan</button>
+        </div>
+        <div class="plan-filter">
+          <div class="plan-tag active">All Plans</div>
+          <div class="plan-tag">Weight Loss</div>
+          <div class="plan-tag">Diabetes</div>
+          <div class="plan-tag">Heart Health</div>
+          <div class="plan-tag">Muscle Gain</div>
+          <div class="plan-tag">Vegetarian</div>
+          <div class="plan-tag">Keto</div>
+        </div>
+        <div class="plan-grid">
+          <div class="plan-card"><div class="plan-card-header"><div class="plan-card-icon">🥗</div><div class="plan-card-name">Mediterranean Diet</div><div class="plan-card-desc">Heart-healthy, rich in healthy fats and antioxidants</div></div><div class="plan-card-body"><div class="plan-macros"><div class="macro-chip"><div class="macro-chip-val">1,800</div><div class="macro-chip-label">kcal/day</div></div><div class="macro-chip"><div class="macro-chip-val">80g</div><div class="macro-chip-label">protein</div></div><div class="macro-chip"><div class="macro-chip-val">200g</div><div class="macro-chip-label">carbs</div></div></div><div class="plan-tags"><span class="ptag">Heart Health</span><span class="ptag">Anti-inflammatory</span><span class="ptag">Longevity</span></div><button class="plan-btn">Start This Plan</button></div></div>
+          <div class="plan-card"><div class="plan-card-header"><div class="plan-card-icon">💊</div><div class="plan-card-name">Diabetes-Friendly Plan</div><div class="plan-card-desc">Low glycemic index, balanced blood sugar management</div></div><div class="plan-card-body"><div class="plan-macros"><div class="macro-chip"><div class="macro-chip-val">1,600</div><div class="macro-chip-label">kcal/day</div></div><div class="macro-chip"><div class="macro-chip-val">90g</div><div class="macro-chip-label">protein</div></div><div class="macro-chip"><div class="macro-chip-val">160g</div><div class="macro-chip-label">carbs</div></div></div><div class="plan-tags"><span class="ptag">Low GI</span><span class="ptag">Blood Sugar</span><span class="ptag">Diabetes</span></div><button class="plan-btn">Start This Plan</button></div></div>
+          <div class="plan-card"><div class="plan-card-header"><div class="plan-card-icon">💪</div><div class="plan-card-name">High-Protein Muscle Plan</div><div class="plan-card-desc">Optimized for muscle growth and recovery</div></div><div class="plan-card-body"><div class="plan-macros"><div class="macro-chip"><div class="macro-chip-val">2,400</div><div class="macro-chip-label">kcal/day</div></div><div class="macro-chip"><div class="macro-chip-val">180g</div><div class="macro-chip-label">protein</div></div><div class="macro-chip"><div class="macro-chip-val">240g</div><div class="macro-chip-label">carbs</div></div></div><div class="plan-tags"><span class="ptag">Muscle Gain</span><span class="ptag">High Protein</span><span class="ptag">Fitness</span></div><button class="plan-btn">Start This Plan</button></div></div>
+          <div class="plan-card"><div class="plan-card-header"><div class="plan-card-icon">🌱</div><div class="plan-card-name">Plant-Based Diet</div><div class="plan-card-desc">100% plant-derived, nutritionally complete</div></div><div class="plan-card-body"><div class="plan-macros"><div class="macro-chip"><div class="macro-chip-val">1,750</div><div class="macro-chip-label">kcal/day</div></div><div class="macro-chip"><div class="macro-chip-val">70g</div><div class="macro-chip-label">protein</div></div><div class="macro-chip"><div class="macro-chip-val">220g</div><div class="macro-chip-label">carbs</div></div></div><div class="plan-tags"><span class="ptag">Vegan</span><span class="ptag">Eco-friendly</span><span class="ptag">Fiber-rich</span></div><button class="plan-btn">Start This Plan</button></div></div>
+          <div class="plan-card"><div class="plan-card-header"><div class="plan-card-icon">⚡</div><div class="plan-card-name">Ketogenic Diet</div><div class="plan-card-desc">Very low carb, high fat for metabolic health</div></div><div class="plan-card-body"><div class="plan-macros"><div class="macro-chip"><div class="macro-chip-val">1,900</div><div class="macro-chip-label">kcal/day</div></div><div class="macro-chip"><div class="macro-chip-val">100g</div><div class="macro-chip-label">protein</div></div><div class="macro-chip"><div class="macro-chip-val">25g</div><div class="macro-chip-label">carbs</div></div></div><div class="plan-tags"><span class="ptag">Keto</span><span class="ptag">Weight Loss</span><span class="ptag">Low Carb</span></div><button class="plan-btn">Start This Plan</button></div></div>
+          <div class="plan-card"><div class="plan-card-header"><div class="plan-card-icon">❤️</div><div class="plan-card-name">DASH Diet</div><div class="plan-card-desc">Dietary Approaches to Stop Hypertension</div></div><div class="plan-card-body"><div class="plan-macros"><div class="macro-chip"><div class="macro-chip-val">1,850</div><div class="macro-chip-label">kcal/day</div></div><div class="macro-chip"><div class="macro-chip-val">85g</div><div class="macro-chip-label">protein</div></div><div class="macro-chip"><div class="macro-chip-val">210g</div><div class="macro-chip-label">carbs</div></div></div><div class="plan-tags"><span class="ptag">Blood Pressure</span><span class="ptag">Low Sodium</span><span class="ptag">Heart</span></div><button class="plan-btn">Start This Plan</button></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HEALTH ADVISORY PANEL -->
+    <div class="panel" id="panel-advisory">
+      <div class="health-scroll">
+        <div class="section-header">
+          <div><div class="section-title">Health Advisory</div><div class="section-sub">Powered by the Health Advisory Agent</div></div>
+          <button class="btn-sm">Update Profile</button>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>👤</span>Your Health Profile</div>
+          <div class="health-profile-card">
+            <div class="profile-field"><label>Age</label><div class="profile-val">34</div></div>
+            <div class="profile-field"><label>Gender</label><div class="profile-val">Male</div></div>
+            <div class="profile-field"><label>Weight</label><div class="profile-val">82 kg</div></div>
+            <div class="profile-field"><label>Height</label><div class="profile-val">178 cm</div></div>
+            <div class="profile-field"><label>BMI</label><div class="profile-val" style="color:var(--orange)">25.9</div></div>
+            <div class="profile-field"><label>Activity Level</label><div class="profile-val">Moderate</div></div>
+            <div class="profile-field"><label>Goal</label><div class="profile-val">Weight Loss</div></div>
+            <div class="profile-field"><label>Allergies</label><div class="profile-val" style="font-size:12px">Peanuts, Shellfish</div></div>
+            <div class="profile-field"><label>Conditions</label><div class="profile-val" style="font-size:12px">Pre-diabetic</div></div>
+          </div>
+        </div>
+        <div class="advisory-grid" style="margin-bottom:14px">
+          <div class="advisory-card"><div class="advisory-header"><span class="advisory-icon">🩸</span><span class="advisory-title">Blood Sugar Management</span><span class="advisory-severity warn">Priority</span></div><div class="advisory-body">As a pre-diabetic, managing carbohydrate intake is critical. Focus on low-GI foods and consistent meal timing.<ul class="advisory-list"><li>Limit refined carbs to &lt;130g/day</li><li>Eat every 3–4 hours to avoid spikes</li><li>Prioritize fiber-rich vegetables</li><li>Avoid sugary drinks and processed foods</li></ul></div></div>
+          <div class="advisory-card"><div class="advisory-header"><span class="advisory-icon">❤️</span><span class="advisory-title">Cardiovascular Health</span><span class="advisory-severity info">Advisory</span></div><div class="advisory-body">BMI of 25.9 indicates slight overweight. Reducing body fat by 5% significantly improves heart risk markers.<ul class="advisory-list"><li>Increase omega-3 intake (salmon, flaxseed)</li><li>Reduce sodium to &lt;2,000 mg/day</li><li>Add 30 min moderate cardio daily</li><li>Include soluble fiber (oats, beans)</li></ul></div></div>
+          <div class="advisory-card"><div class="advisory-header"><span class="advisory-icon">🦴</span><span class="advisory-title">Bone &amp; Muscle Health</span><span class="advisory-severity good">On Track</span></div><div class="advisory-body">Protein intake is adequate for muscle preservation during weight loss. Calcium and Vitamin D need attention.<ul class="advisory-list"><li>Target 1,000 mg calcium daily</li><li>Supplement Vitamin D3 (1,000–2,000 IU)</li><li>Include dairy or fortified alternatives</li><li>Resistance training 2–3x per week</li></ul></div></div>
+          <div class="advisory-card"><div class="advisory-header"><span class="advisory-icon">🧠</span><span class="advisory-title">Mental &amp; Gut Health</span><span class="advisory-severity info">Advisory</span></div><div class="advisory-body">Gut microbiome health directly impacts mood, energy, and metabolism. Diversify your fiber and probiotic intake.<ul class="advisory-list"><li>Add fermented foods (kefir, kimchi, yogurt)</li><li>Consume prebiotic fiber (garlic, onion, bananas)</li><li>Aim for 25–30g total fiber daily</li><li>Stay hydrated — 2.5L water minimum</li></ul></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>⚠️</span>Allergy &amp; Safety Alerts</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px;font-size:12px;display:flex;align-items:center;gap:10px"><span style="font-size:18px">🥜</span><div><strong style="color:var(--red)">Peanut Allergy</strong> — All meal recommendations exclude peanuts and peanut-derived products. Always check labels for cross-contamination warnings.</div></div>
+            <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px;font-size:12px;display:flex;align-items:center;gap:10px"><span style="font-size:18px">🦐</span><div><strong style="color:var(--red)">Shellfish Allergy</strong> — Shrimp, crab, lobster, and mollusks are excluded. Omega-3 recommendations use plant-based and finfish sources only.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const navItems = document.querySelectorAll('.nav-item[data-panel]');
+const panelMeta = {
+  chat:      {title:'AI Nutrition Assistant',   sub:'Powered by 4 specialized agents',      badges:true},
+  dashboard: {title:'Nutrition Dashboard',      sub:'Your daily & weekly progress overview', badges:false},
+  meallog:   {title:'Meal Log & Tracking',      sub:'Food Log & Feedback Agent',             badges:false},
+  dietplans: {title:'Diet Plans',               sub:'Diet Recommendation Agent',             badges:false},
+  advisory:  {title:'Health Advisory',          sub:'Health Advisory Agent',                badges:false},
+};
+
+navItems.forEach(item => {
+  item.addEventListener('click', () => {
+    const p = item.dataset.panel;
+    navItems.forEach(n => n.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
+    const target = document.getElementById('panel-' + p);
+    if (target) target.classList.add('active');
+    const meta = panelMeta[p] || {};
+    document.getElementById('header-title').textContent = meta.title || '';
+    document.getElementById('header-sub').textContent = meta.sub || '';
+    document.getElementById('agent-badges').style.display = meta.badges ? 'flex' : 'none';
+  });
+});
+
+document.querySelectorAll('.log-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.log-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+  });
+});
+
+document.querySelectorAll('.plan-tag').forEach(tag => {
+  tag.addEventListener('click', () => {
+    document.querySelectorAll('.plan-tag').forEach(t => t.classList.remove('active'));
+    tag.classList.add('active');
+  });
+});
+
+const agentMap = {
+  auto:      {label:'Auto-Router',               emoji:'🤖'},
+  knowledge: {label:'Nutrition Knowledge Agent', emoji:'🔬'},
+  diet:      {label:'Diet Recommendation Agent', emoji:'🥗'},
+  health:    {label:'Health Advisory Agent',     emoji:'🏥'},
+  log:       {label:'Food Log & Feedback Agent', emoji:'📝'},
+};
+
+function detectAgent(text) {
+  text = text.toLowerCase();
+  if (text.match(/log|ate|just had|i had|i ate|breakfast|lunch|dinner|snack|calories in|analyze/)) return 'log';
+  if (text.match(/diabetes|heart|cholesterol|blood|pressure|disease|chronic|prevention|bmi|allerg/)) return 'health';
+  if (text.match(/meal plan|plan for|recommend|suggest|week|7.day|diet for|what should i eat/)) return 'diet';
+  return 'knowledge';
+}
+
+const responses = {
+  knowledge: [(q) => {
+    const foodData = {
+      avocado: {name:'Avocado (100g)', cal:160, p:'2g', c:'9g', f:'15g', fiber:'7g', note:'High in monounsaturated fats and potassium.'},
+      banana:  {name:'Banana (100g)',  cal:89,  p:'1.1g', c:'23g', f:'0.3g', fiber:'2.6g', note:'Rich in Vitamin B6 and fast-release energy.'},
+      salmon:  {name:'Salmon (100g)',  cal:208, p:'20g', c:'0g', f:'13g', fiber:'0g', note:'Excellent source of omega-3 and Vitamin D.'},
+      egg:     {name:'Egg (1 large)',  cal:78,  p:'6g', c:'0.6g', f:'5g', fiber:'0g', note:'Complete protein with all essential amino acids.'},
+      oat:     {name:'Oats (100g)',    cal:389, p:'17g', c:'66g', f:'7g', fiber:'11g', note:'High in beta-glucan fiber; lowers cholesterol.'},
+      spinach: {name:'Spinach (100g)', cal:23,  p:'2.9g', c:'3.6g', f:'0.4g', fiber:'2.2g', note:'Rich in iron, folate, and Vitamin K.'},
+    };
+    for (const [k, d] of Object.entries(foodData)) {
+      if (q.toLowerCase().includes(k)) {
+        return `Here are the nutrition facts for <strong>${d.name}</strong>:<div class="chat-food-card"><div class="food-name">${d.name}</div><div class="chat-macro-row"><div class="chat-macro"><div class="chat-macro-val">${d.cal}</div><div class="chat-macro-label">Calories</div></div><div class="chat-macro"><div class="chat-macro-val">${d.p}</div><div class="chat-macro-label">Protein</div></div><div class="chat-macro"><div class="chat-macro-val">${d.c}</div><div class="chat-macro-label">Carbs</div></div><div class="chat-macro"><div class="chat-macro-val">${d.f}</div><div class="chat-macro-label">Fat</div></div><div class="chat-macro"><div class="chat-macro-val">${d.fiber}</div><div class="chat-macro-label">Fiber</div></div></div><div style="margin-top:8px;color:var(--muted)">${d.note}</div></div>`;
+      }
+    }
+    return `I can retrieve detailed nutritional data for any food. Try asking about <strong>avocado, salmon, eggs, oats, banana, or spinach</strong>. I cross-reference USDA FoodData Central and WHO dietary reference values to give you accurate macro and micronutrient breakdowns.`;
+  }],
+  diet: [(q) => {
+    if (q.toLowerCase().includes('diabetes')) return `Here's a <strong>1-day Diabetes-Friendly Meal Plan</strong> tailored for you:<br><br>🌅 <strong>Breakfast</strong> — Steel-cut oats (½ cup) with cinnamon, walnuts, and ½ cup blueberries · <em>~310 kcal · GI: Low</em><br><br>☀️ <strong>Lunch</strong> — Grilled turkey wrap in a whole-wheat tortilla with avocado, lettuce, tomato · <em>~420 kcal</em><br><br>🍎 <strong>Snack</strong> — 1 small apple + 1 tbsp almond butter · <em>~180 kcal</em><br><br>🌙 <strong>Dinner</strong> — Baked salmon (4oz) with roasted asparagus and ½ cup quinoa · <em>~480 kcal</em><br><br>Total: ~<strong>1,390 kcal</strong> · Carbs: ~<strong>155g</strong> (low GI) · Protein: ~<strong>95g</strong>`;
+    if (q.toLowerCase().includes('breakfast')) return `For <strong>weight loss</strong>, here are 3 high-satiety breakfast options under 400 kcal:<br><br>1️⃣ <strong>Protein Power Bowl</strong> — Greek yogurt (½ cup), mixed berries, 1 tbsp chia seeds, granola · <em>~320 kcal · 22g protein</em><br><br>2️⃣ <strong>Veggie Egg Scramble</strong> — 2 eggs + 1 egg white scrambled with spinach, tomatoes, peppers · <em>~280 kcal · 24g protein</em><br><br>3️⃣ <strong>Overnight Oats</strong> — ½ cup oats, almond milk, 1 tbsp flaxseed, sliced banana · <em>~350 kcal · 12g protein</em><br><br>All three keep you full 4–5 hours and support your 1,850 kcal goal.`;
+    return `Based on your profile (34M, 82kg, pre-diabetic, weight loss goal), I recommend a <strong>Modified Mediterranean approach</strong>:<br><br>• <strong>1,850 kcal/day</strong> in a 500 kcal deficit<br>• <strong>40% carbs</strong> (low-GI only) · <strong>30% protein</strong> · <strong>30% healthy fats</strong><br>• Meal timing: breakfast 7–8 AM, lunch 12–1 PM, dinner 6–7 PM<br>• Avoid alcohol, refined sugars, and processed grains<br><br>Want me to generate a full 7-day plan or focus on a specific meal?`;
+  }],
+  health: [(q) => {
+    if (q.toLowerCase().includes('heart')) return `<strong>Heart-Healthy Diet Recommendations</strong> for your profile:<br><br>✅ <strong>Increase:</strong><br>• Omega-3 fatty acids (salmon, sardines, walnuts, flaxseed)<br>• Soluble fiber (oats, barley, legumes, apples)<br>• Potassium (bananas, sweet potatoes, leafy greens)<br>• Antioxidants (berries, dark chocolate ≥70%)<br><br>❌ <strong>Reduce:</strong><br>• Sodium → target &lt;2,000 mg/day<br>• Saturated fats (fatty meats, full-fat dairy)<br>• Trans fats (avoid entirely)<br>• Added sugars &lt;25g/day<br><br>Evidence shows these changes can reduce cardiovascular risk by <strong>up to 30%</strong> within 3 months.`;
+    if (q.toLowerCase().includes('vitamin')) return `Based on your food log, you have <strong>2 notable deficiencies</strong>:<br><br>🔴 <strong>Vitamin D — Critical</strong> (180 IU / 600 IU goal)<br>→ Add: salmon, egg yolks, fortified milk, 15–20 min sunlight<br><br>🟠 <strong>Magnesium — Low</strong> (180 mg / 400 mg goal)<br>→ Add: pumpkin seeds (156mg/oz), dark chocolate, avocado, spinach<br><br>Consider a <strong>Vitamin D3 supplement (1,000–2,000 IU/day)</strong> and a magnesium glycinate supplement if dietary changes are insufficient.`;
+    return `As your Health Advisory Agent, here are your top 3 preventive priorities:<br><br>1. <strong>Pre-diabetes management</strong> — Reduce refined carb intake and increase fiber. Each 10g increase in fiber reduces diabetes risk by ~27%.<br><br>2. <strong>Weight management</strong> — Your BMI of 25.9 is in the overweight range. Losing 5–7% body weight (~4–6 kg) can prevent progression to Type 2 diabetes.<br><br>3. <strong>Micronutrient correction</strong> — Address Vitamin D and magnesium deficiencies which affect insulin sensitivity and muscle function.`;
+  }],
+  log: [(q) => {
+    const meal = q.replace(/i (just )?(ate|had|logged?)/gi,'').trim();
+    return `📊 <strong>Meal Analysis Complete</strong><br><br>Logged: <em>${meal || 'your meal'}</em><div class="chat-food-card"><div class="food-name">Estimated Nutritional Breakdown</div><div class="chat-macro-row"><div class="chat-macro"><div class="chat-macro-val">~520</div><div class="chat-macro-label">Calories</div></div><div class="chat-macro"><div class="chat-macro-val">~35g</div><div class="chat-macro-label">Protein</div></div><div class="chat-macro"><div class="chat-macro-val">~48g</div><div class="chat-macro-label">Carbs</div></div><div class="chat-macro"><div class="chat-macro-val">~18g</div><div class="chat-macro-label">Fat</div></div></div></div><br>✅ Added to your food log. You now have <strong>~72 kcal remaining</strong> today.<br>💡 <em>Tip: Great protein content! Consider a small leafy green salad to add micronutrients without exceeding your calorie budget.</em>`;
+  }],
+};
+
+function getResponse(agent, text) {
+  return (responses[agent] || responses.knowledge)[0](text);
+}
+
+function now() {
+  return new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function addMessage(html, isUser, agent) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + (isUser ? 'user' : 'bot');
+  if (isUser) {
+    div.innerHTML = `<div class="avatar user">A</div><div><div class="bubble">${html.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div><div class="msg-time">${now()}</div></div>`;
+  } else {
+    const a = agentMap[agent] || agentMap.knowledge;
+    div.innerHTML = `<div class="avatar bot">${a.emoji}</div><div><div class="agent-label">${a.label}</div><div class="bubble">${html}</div><div class="msg-time">${now()}</div></div>`;
+  }
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function addTyping() {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg bot'; div.id = 'typing-indicator';
+  div.innerHTML = `<div class="avatar bot">🥗</div><div><div class="bubble typing"><span></span><span></span><span></span></div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const agentSel = document.getElementById('agent-select').value;
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ''; input.style.height = '';
+
+  if (!document.getElementById('panel-chat').classList.contains('active')) {
+    document.querySelector('[data-panel="chat"]').click();
+  }
+  addMessage(text, true);
+  addTyping();
+  const agent = agentSel === 'auto' ? detectAgent(text) : agentSel;
+  setTimeout(() => { removeTyping(); addMessage(getResponse(agent, text), false, agent); }, 900 + Math.random()*600);
+}
+
+function sendQuick(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+function setAgent(a) {
+  document.getElementById('agent-select').value = a;
+}
+
+function logMeal() {
+  const input = document.getElementById('log-food-input');
+  const text = input.value.trim();
+  if (!text) return;
+  document.getElementById('chat-input').value = 'I just ate ' + text;
+  document.querySelector('[data-panel="chat"]').click();
+  sendMessage();
+  input.value = '';
+}
+
+document.getElementById('chat-input').addEventListener('input', function() {
+  this.style.height = '';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+document.getElementById('chat-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+</script>
+</body>
+</html>
